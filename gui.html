@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>屏幕识别点击 — 流程配置</title>
+<style>
+  /* ===== CSS Variables / Design Tokens ===== */
+  :root {
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-alt: #f8fafc;
+    --border: #e2e8f0;
+    --border-light: #f1f5f9;
+    --text: #0f172a;
+    --text-secondary: #475569;
+    --text-tertiary: #94a3b8;
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --primary-light: #eef2ff;
+    --primary-subtle: #e0e7ff;
+    --danger: #ef4444;
+    --danger-hover: #dc2626;
+    --danger-light: #fef2f2;
+    --success: #10b981;
+    --success-light: #ecfdf5;
+    --warning: #f59e0b;
+    --warning-light: #fffbeb;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --radius-xs: 4px;
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+    --transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", "Liberation Mono", monospace;
+  }
+
+  /* ===== Reset & Base ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text);
+    background: var(--bg);
+    padding: 16px 20px 24px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* ===== Typography ===== */
+  h1 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  h2 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  h2 small {
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--text-tertiary);
+  }
+
+  /* ===== Layout ===== */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 18px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .hint {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    padding: 4px 8px;
+    background: var(--surface-alt);
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-light);
+  }
+
+  /* ===== Card ===== */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow var(--transition);
+  }
+
+  .card:hover { box-shadow: var(--shadow); }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-light);
+  }
+
+  .card-header h2 { margin-bottom: 0; }
+
+  .card-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  /* ===== Status Badge ===== */
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 12px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.6;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+  }
+
+  .status::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .status.idle {
+    background: #f1f5f9;
+    color: #64748b;
+  }
+  .status.idle::before { background: #94a3b8; }
+
+  .status.running {
+    background: var(--success-light);
+    color: #065f46;
+  }
+  .status.running::before {
+    background: var(--success);
+    animation: pulse-dot 1.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.7); }
+  }
+
+  /* ===== Buttons (base) ===== */
+  button {
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface);
+    color: var(--text);
+    transition: all var(--transition);
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  button:hover {
+    background: var(--surface-alt);
+    border-color: #cbd5e1;
+  }
+
+  button:active {
+    background: #f1f5f9;
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  /* ===== Buttons (enhanced) ===== */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: inherit;
+    line-height: 1.5;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all var(--transition);
+    user-select: none;
+    text-decoration: none;
+  }
+
+  .btn:hover {
+    background: var(--surface-alt);
+    border-color: #cbd5e1;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .btn:active {
+    transform: scale(0.97);
+    background: #f1f5f9;
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+    filter: grayscale(0.3);
+  }
+
+  .btn-primary {
+    color: #fff;
+    background: var(--primary);
+    border-color: var(--primary);
+    font-weight: 600;
+    box-shadow: 0 1px 2px 0 rgb(79 70 229 / 0.25);
+  }
+
+  .btn-primary:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+    box-shadow: 0 2px 4px 0 rgb(79 70 229 / 0.3);
+  }
+
+  .btn-primary:active {
+    background: #3730a3;
+  }
+
+  .btn-danger {
+    color: #fff;
+    background: var(--danger);
+    border-color: var(--danger);
+    font-weight: 600;
+    box-shadow: 0 1px 2px 0 rgb(239 68 68 / 0.25);
+  }
+
+  .btn-danger:hover {
+    background: var(--danger-hover);
+    border-color: var(--danger-hover);
+    box-shadow: 0 2px 4px 0 rgb(239 68 68 / 0.3);
+  }
+
+  .btn-danger:active {
+    background: #b91c1c;
+  }
+
+  .btn-sm {
+    padding: 3px 8px;
+    font-size: 11px;
+    border-radius: var(--radius-xs);
+  }
+
+  .btn-icon {
+    padding: 4px 8px;
+    min-width: 28px;
+    justify-content: center;
+  }
+
+  /* ===== Table ===== */
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-light);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  thead {
+    background: var(--surface-alt);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  th {
+    padding: 9px 10px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 11px;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 2px solid var(--border);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-light);
+    vertical-align: middle;
+  }
+
+  tbody tr {
+    transition: background var(--transition);
+  }
+
+  tbody tr:hover {
+    background: #f8fafc;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .col-num    { width: 38px; text-align: center; }
+  .col-thumb  { width: 72px; text-align: center; }
+  .col-img    { /* flex */ }
+  .col-dur    { width: 82px; }
+  .col-clicks { width: 100px; }
+  .col-actions { width: 130px; text-align: center; }
+
+  td.col-num {
+    font-weight: 600;
+    color: var(--text-tertiary);
+    font-size: 12px;
+    text-align: center;
+  }
+
+  td.actions {
+    white-space: nowrap;
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+  }
+
+  /* ===== Table Inputs ===== */
+  td input[type="number"] {
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    font-size: 12px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--surface);
+    transition: border-color var(--transition), box-shadow var(--transition);
+    text-align: center;
+  }
+
+  td input[type="number"]:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgb(79 70 229 / 0.1);
+  }
+
+  td select {
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    font-size: 12px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--surface);
+    cursor: pointer;
+    transition: border-color var(--transition), box-shadow var(--transition);
+  }
+
+  td select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgb(79 70 229 / 0.1);
+  }
+
+  /* ===== Form Fields ===== */
+  .form-grid {
+    display: grid;
+    gap: 12px 14px;
+    margin-top: 12px;
+  }
+
+  .form-grid-5 {
+    grid-template-columns: repeat(5, 1fr);
+  }
+
+  @media (max-width: 900px) {
+    .form-grid-5 { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  @media (max-width: 600px) {
+    .form-grid-5 { grid-template-columns: repeat(2, 1fr); }
+    body { padding: 10px; }
+  }
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .form-field label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: 0.01em;
+  }
+
+  .form-field input[type="number"],
+  .form-field input[type="text"] {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--surface);
+    transition: border-color var(--transition), box-shadow var(--transition);
+  }
+
+  .form-field input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgb(79 70 229 / 0.1);
+  }
+
+  .form-field input::placeholder {
+    color: var(--text-tertiary);
+    font-size: 11px;
+  }
+
+  /* ===== Log Area ===== */
+  .log-card .card-header {
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+  }
+
+  #log {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    background: #1a1b2e;
+    color: #c9d1d9;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    height: 420px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+    tab-size: 2;
+    border: 1px solid #1e1f34;
+  }
+
+  /* Log scrollbar styling */
+  #log::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  #log::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  #log::-webkit-scrollbar-thumb {
+    background: #3f4058;
+    border-radius: 3px;
+  }
+
+  #log::-webkit-scrollbar-thumb:hover {
+    background: #555770;
+  }
+
+  /* ===== Thumbnail ===== */
+  .thumb {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    display: block;
+    cursor: zoom-in;
+    margin: 0 auto;
+    transition: border-color var(--transition), box-shadow var(--transition);
+  }
+
+  .thumb:hover {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgb(79 70 229 / 0.15);
+  }
+
+  .thumb.missing {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: var(--text-tertiary);
+    background: #fef2f2;
+    border-color: #fecaca;
+  }
+
+  .thumb-cell {
+    text-align: center;
+  }
+
+  /* ===== Image Preview Overlay ===== */
+  #preview-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.82);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    cursor: zoom-out;
+  }
+
+  #preview-overlay.show {
+    display: flex;
+  }
+
+  #preview-overlay img {
+    max-width: 92vw;
+    max-height: 92vh;
+    border-radius: 8px;
+    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+    animation: fade-in-scale 0.2s ease-out;
+  }
+
+  @keyframes fade-in-scale {
+    from { opacity: 0; transform: scale(0.92); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  /* ===== Toast Notification ===== */
+  .toast {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1e293b;
+    color: #f1f5f9;
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 9999;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.2), 0 4px 6px -4px rgb(0 0 0 / 0.15);
+  }
+
+  .toast.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .toast.error {
+    background: #991b1b;
+    color: #fecaca;
+  }
+
+  /* ===== Global Scrollbar ===== */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+
+  /* ===== Keyboard Shortcut Keycap ===== */
+  .kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    font-size: 10px;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 3px;
+    color: var(--text-secondary);
+    margin: 0 1px;
+  }
+
+  /* ===== Selection ===== */
+  ::selection {
+    background: rgb(79 70 229 / 0.18);
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<!-- Toast notification -->
+<div class="toast" id="toast"></div>
+
+<!-- Image preview overlay -->
+<div id="preview-overlay" onclick="this.classList.remove('show')">
+  <img id="preview-img" alt="">
+</div>
+
+<!-- ====== TOP BAR ====== -->
+<header class="topbar">
+  <div class="topbar-left">
+    <h1>屏幕识别点击 — 流程配置</h1>
+    <span class="status idle" id="status">未运行</span>
+  </div>
+  <div class="topbar-right">
+    <button class="btn" onclick="loadConfig()">重载配置</button>
+    <button class="btn" onclick="saveOnly()">仅保存</button>
+    <button class="btn btn-primary" id="btn-start" onclick="startFlow()">▶ 启动流程</button>
+    <button class="btn btn-danger" id="btn-stop" onclick="stopFlow()" disabled>■ 停止</button>
+    <span class="hint"><span class="kbd">F8</span> 紧急停止</span>
+  </div>
+</header>
+
+<!-- ====== STEPS TABLE CARD ====== -->
+<section class="card">
+  <div class="card-header">
+    <h2>步骤列表 <small>（按顺序执行）</small></h2>
+    <div class="card-header-actions">
+      <button class="btn" onclick="addStep()">＋ 新增步骤</button>
+      <button class="btn" onclick="pickImage()">📁 从文件添加图片</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="steps-tbl">
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          <th class="col-thumb">预览</th>
+          <th class="col-img">图片</th>
+          <th class="col-dur">时长 (s)</th>
+          <th class="col-clicks">最多点击</th>
+          <th class="col-actions">操作</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ====== LOOP CONFIG CARD ====== -->
+<section class="card">
+  <h2>循环配置</h2>
+  <div class="form-grid form-grid-5">
+    <div class="form-field">
+      <label for="inner_loops">小循环 (inner_loops)</label>
+      <input type="number" id="inner_loops" min="1" step="1" value="1">
+    </div>
+    <div class="form-field">
+      <label for="outer_loops">大循环 (outer_loops)</label>
+      <input type="number" id="outer_loops" min="0" step="1" value="1" placeholder="0 = 无限">
+    </div>
+    <div class="form-field">
+      <label for="inter_step_sleep">步骤间间歇 (s)</label>
+      <input type="number" id="inter_step_sleep" min="0" step="0.1" value="0">
+    </div>
+    <div class="form-field">
+      <label for="inter_inner_sleep">内循环间间歇 (s)</label>
+      <input type="number" id="inter_inner_sleep" min="0" step="0.1" value="0">
+    </div>
+    <div class="form-field">
+      <label for="inter_outer_sleep">外循环间间歇 (s)</label>
+      <input type="number" id="inter_outer_sleep" min="0" step="0.1" value="0">
+    </div>
+  </div>
+</section>
+
+<!-- ====== LOG CARD ====== -->
+<section class="card log-card">
+  <div class="card-header">
+    <h2>实时日志</h2>
+    <button class="btn" onclick="clearLog()">清空</button>
+  </div>
+  <div id="log"></div>
+</section>
+
+<!-- ====== HIDDEN SCAN / MATCH CONFIG FIELDS (preserved for JS compatibility) ====== -->
+<div style="display:none;" aria-hidden="true">
+  <input type="hidden" id="interval" value="1">
+  <input type="hidden" id="match_threshold" value="0.7">
+  <input type="hidden" id="click_pause" value="0.1">
+  <input type="hidden" id="same_pos_tol_px" value="5">
+  <input type="hidden" id="warn_not_found_rounds" value="6">
+  <input type="hidden" id="warn_same_pos_clicks" value="5">
+  <input type="hidden" id="scales" value="">
+  <input type="checkbox" id="debug">
+  <input type="checkbox" id="scan_all_monitors">
+</div>
+
+<!-- ====== SCRIPTS (preserved exactly as-is) ====== -->
+<script>
+let imageOptions = [];
+let imageDataCache = {};  // name -> data URL (null = 加载失败/缺失)
+let pendingConfig = null;  // 配置加载时若图片清单尚未拿到，先暂存
+
+function escapeHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function toast(msg, isErr) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (isErr ? ' error' : '');
+  setTimeout(() => el.className = 'toast', 2200);
+}
+
+function appendLog(line) {
+  const el = document.getElementById('log');
+  const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 10;
+  el.textContent += line + '\n';
+  if (atBottom) el.scrollTop = el.scrollHeight;
+}
+
+function clearLog() { document.getElementById('log').textContent = ''; }
+
+function imageSelectHTML(selected) {
+  const opts = imageOptions.map(n =>
+    `<option value="${escapeHtml(n)}" ${n === selected ? 'selected' : ''}>${escapeHtml(n)}</option>`
+  ).join('');
+  // 当前值不在列表里(图片被删/重命名)也加进来,避免静默丢失
+  const extra = selected && !imageOptions.includes(selected)
+    ? `<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)} (缺失)</option>` : '';
+  return `<select onchange="onImageChanged(this)">${extra}${opts}</select>`;
+}
+
+async function fetchImageData(name) {
+  if (!name) return null;
+  if (imageDataCache.hasOwnProperty(name)) return imageDataCache[name];
+  try {
+    const url = await window.pywebview.api.get_image_data_url(name);
+    imageDataCache[name] = url;
+    return url;
+  } catch (e) {
+    imageDataCache[name] = null;
+    return null;
+  }
+}
+
+async function refreshThumb(td, name) {
+  const url = await fetchImageData(name);
+  const safeName = escapeHtml(name);
+  if (url) {
+    td.innerHTML = `<img class="thumb" src="${url}" alt="${safeName}" title="${safeName} (点击放大)" onclick="showPreview('${safeName.replace(/'/g, "\\'")}')">`;
+  } else {
+    td.innerHTML = `<div class="thumb missing">缺失</div>`;
+  }
+}
+
+async function showPreview(name) {
+  const url = await fetchImageData(name);
+  if (!url) { toast('图片缺失: ' + name, true); return; }
+  document.getElementById('preview-img').src = url;
+  document.getElementById('preview-overlay').classList.add('show');
+}
+
+function onImageChanged(sel) {
+  const tr = sel.closest('tr');
+  const thumbCell = tr.querySelector('.thumb-cell');
+  refreshThumb(thumbCell, sel.value);
+}
+
+function renderSteps(steps) {
+  const tbody = document.querySelector('#steps-tbl tbody');
+  tbody.innerHTML = '';
+  steps.forEach((s, i) => {
+    const tr = document.createElement('tr');
+    const maxClicks = (s.max_clicks == null) ? 0 : s.max_clicks;
+    tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td class="thumb-cell"><div class="thumb missing">…</div></td>
+      <td class="img-cell">${imageSelectHTML(s.image)}</td>
+      <td><input type="number" class="step-duration" min="0.1" step="0.5" value="${s.duration}"></td>
+      <td><input type="number" class="step-maxclicks" min="0" step="1" value="${maxClicks}" title="0 = 不限次数 (跑满时长)"></td>
+      <td class="actions">
+        <button onclick="moveStep(${i}, -1)">↑</button>
+        <button onclick="moveStep(${i}, 1)">↓</button>
+        <button onclick="removeStep(${i})">删</button>
+      </td>`;
+    tbody.appendChild(tr);
+    refreshThumb(tr.querySelector('.thumb-cell'), s.image);
+  });
+}
+
+function collectSteps() {
+  const trs = document.querySelectorAll('#steps-tbl tbody tr');
+  return Array.from(trs).map(tr => ({
+    image: tr.querySelector('select').value,
+    duration: parseFloat(tr.querySelector('.step-duration').value) || 0,
+    max_clicks: parseInt(tr.querySelector('.step-maxclicks').value) || 0,
+  }));
+}
+
+function addStep() {
+  const steps = collectSteps();
+  steps.push({ image: imageOptions[0] || '', duration: 5, max_clicks: 0 });
+  renderSteps(steps);
+}
+
+function removeStep(i) {
+  const steps = collectSteps();
+  steps.splice(i, 1);
+  renderSteps(steps);
+}
+
+function moveStep(i, delta) {
+  const steps = collectSteps();
+  const j = i + delta;
+  if (j < 0 || j >= steps.length) return;
+  [steps[i], steps[j]] = [steps[j], steps[i]];
+  renderSteps(steps);
+}
+
+async function pickImage() {
+  const name = await window.pywebview.api.pick_image();
+  if (!name) return;
+  imageOptions = await window.pywebview.api.list_images();
+  delete imageDataCache[name];  // 新覆盖文件强制重读
+  const steps = collectSteps();
+  // 当前步骤的下拉刷新
+  renderSteps(steps);
+  toast(`已添加: ${name}`);
+}
+
+function applyConfig(cfg) {
+  document.getElementById('inner_loops').value = cfg.inner_loops;
+  document.getElementById('outer_loops').value = cfg.outer_loops;
+  document.getElementById('inter_step_sleep').value = cfg.inter_step_sleep;
+  document.getElementById('inter_inner_sleep').value = cfg.inter_inner_sleep;
+  document.getElementById('inter_outer_sleep').value = cfg.inter_outer_sleep;
+  document.getElementById('interval').value = cfg.interval;
+  document.getElementById('match_threshold').value = cfg.match_threshold;
+  document.getElementById('click_pause').value = cfg.click_pause;
+  document.getElementById('same_pos_tol_px').value = cfg.same_pos_tol_px;
+  document.getElementById('warn_not_found_rounds').value = cfg.warn_not_found_rounds;
+  document.getElementById('warn_same_pos_clicks').value = cfg.warn_same_pos_clicks;
+  document.getElementById('scales').value = cfg.scales.join(',');
+  document.getElementById('debug').checked = cfg.debug;
+  document.getElementById('scan_all_monitors').checked = cfg.scan_all_monitors;
+  renderSteps(cfg.steps);
+}
+
+function gatherConfig() {
+  const scalesRaw = document.getElementById('scales').value.trim();
+  const scales = scalesRaw ? scalesRaw.split(',').map(s => parseFloat(s.trim())).filter(x => !isNaN(x)) : [];
+  return {
+    steps: collectSteps(),
+    inner_loops: parseInt(document.getElementById('inner_loops').value) || 1,
+    outer_loops: (function(){ const v = parseInt(document.getElementById('outer_loops').value); return isNaN(v) ? 1 : v; })(),
+    inter_step_sleep: parseFloat(document.getElementById('inter_step_sleep').value) || 0,
+    inter_inner_sleep: parseFloat(document.getElementById('inter_inner_sleep').value) || 0,
+    inter_outer_sleep: parseFloat(document.getElementById('inter_outer_sleep').value) || 0,
+    interval: parseFloat(document.getElementById('interval').value) || 1,
+    match_threshold: parseFloat(document.getElementById('match_threshold').value) || 0.7,
+    click_pause: parseFloat(document.getElementById('click_pause').value) || 0.1,
+    same_pos_tol_px: parseInt(document.getElementById('same_pos_tol_px').value) || 5,
+    warn_not_found_rounds: parseInt(document.getElementById('warn_not_found_rounds').value) || 6,
+    warn_same_pos_clicks: parseInt(document.getElementById('warn_same_pos_clicks').value) || 5,
+    scales: scales,
+    debug: document.getElementById('debug').checked,
+    scan_all_monitors: document.getElementById('scan_all_monitors').checked,
+  };
+}
+
+async function loadConfig() {
+  imageOptions = await window.pywebview.api.list_images();
+  const cfg = await window.pywebview.api.get_config();
+  applyConfig(cfg);
+  toast('已加载配置');
+}
+
+async function saveOnly() {
+  const r = await window.pywebview.api.save_config(gatherConfig());
+  if (r.ok) toast('已保存到 config.json');
+  else toast('保存失败: ' + r.errors.join('; '), true);
+}
+
+async function startFlow() {
+  const r = await window.pywebview.api.start_flow(gatherConfig());
+  if (r.ok) toast('流程已启动');
+  else toast(r.msg + (r.errors?.length ? ': ' + r.errors.join('; ') : ''), true);
+  await refreshStatus();
+}
+
+async function stopFlow() {
+  const r = await window.pywebview.api.stop_flow();
+  toast(r.msg, !r.ok);
+  await refreshStatus();
+}
+
+async function refreshStatus() {
+  const s = await window.pywebview.api.status();
+  const el = document.getElementById('status');
+  if (s.running) { el.className = 'status running'; el.textContent = '运行中'; }
+  else { el.className = 'status idle'; el.textContent = s.exit_code === null ? '未运行' : `已结束(code=${s.exit_code})`; }
+  document.getElementById('btn-start').disabled = s.running;
+  document.getElementById('btn-stop').disabled = !s.running;
+}
+
+async function pollLoop() {
+  try {
+    const lines = await window.pywebview.api.poll_logs();
+    for (const l of lines) appendLog(l);
+    await refreshStatus();
+  } catch (e) {
+    console.warn('[poll] 日志获取失败:', e);
+  }
+  setTimeout(pollLoop, 400);
+}
+
+window.addEventListener('pywebviewready', async () => {
+  await loadConfig();
+  pollLoop();
+});
+</script>
+</body>
+</html>

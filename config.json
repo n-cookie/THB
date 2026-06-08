@@ -1,0 +1,44 @@
+{
+  "steps": [
+    {
+      "image": "1.png",
+      "duration": 10,
+      "max_clicks": 1
+    },
+    {
+      "image": "2.png",
+      "duration": 10,
+      "max_clicks": 1
+    },
+    {
+      "image": "3.png",
+      "duration": 10,
+      "max_clicks": 1
+    },
+    {
+      "image": "1.png",
+      "duration": 10,
+      "max_clicks": 1
+    }
+  ],
+  "inner_loops": 1,
+  "outer_loops": 0,
+  "inter_step_sleep": 1,
+  "inter_inner_sleep": 0,
+  "inter_outer_sleep": 5,
+  "interval": 0.3,
+  "match_threshold": 0.55,
+  "scales": [
+    0.4,
+    0.5,
+    0.6,
+    0.75,
+    1
+  ],
+  "debug": false,
+  "scan_all_monitors": true,
+  "warn_not_found_rounds": 1,
+  "warn_same_pos_clicks": 5,
+  "same_pos_tol_px": 5,
+  "click_pause": 0.1
+}

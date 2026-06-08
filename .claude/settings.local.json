@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv add *)",
+      "Bash(timeout 13 uv run python main.py)",
+      "Bash(echo \"---EXIT $?---\")",
+      "Bash(perl -e 'alarm shift; exec @ARGV' 13 uv run python main.py)",
+      "Bash(uv run *)",
+      "mcp__sequential-thinking__sequentialthinking",
+      "Bash(hdiutil attach *)",
+      "Read(//tmp/**)",
+      "Bash(hdiutil detach *)",
+      "Bash(python *)",
+      "Bash(uv sync *)",
+      "Bash(./THB.exe)",
+      "Bash(echo \"exit: $?\")"
+    ]
+  }
+}
